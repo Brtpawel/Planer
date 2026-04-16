@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Planer Dnia</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F7F6F2;--surface:#FFFFFF;--border:rgba(0,0,0,0.1);--border-soft:rgba(0,0,0,0.06);
+  --text:#1A1A18;--muted:#888780;
+  --green:#1D9E75;--amber:#EF9F27;--purple:#7F77DD;
+  --green-bg:#E1F5EE;--amber-bg:#FAEEDA;--purple-bg:#EEEDFE;
+  --green-dark:#0F6E56;--amber-dark:#BA7517;--purple-dark:#534AB7;
+  --danger:#E24B4A;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#1A1A18;--surface:#242422;--border:rgba(255,255,255,0.1);--border-soft:rgba(255,255,255,0.06);
+  --text:#F0EFE8;--green-bg:#04342C;--amber-bg:#412402;--purple-bg:#26215C;}
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:1.5rem 1rem}
+.wrap{max-width:620px;margin:0 auto}
+.header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem;gap:8px}
+.date{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+h1{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.reset-btn{font-size:12px;color:var(--muted);background:none;border:none;cursor:pointer;text-decoration:underline;white-space:nowrap}
+#sync-label{font-size:11px;color:var(--muted);white-space:nowrap}
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:4px}
+.tab{flex:1;padding:8px;font-size:13px;font-weight:500;border:none;background:transparent;color:var(--muted);cursor:pointer;border-radius:8px;transition:all .15s}
+.tab.active{background:var(--bg);color:var(--text);border:1px solid var(--border)}
+/* Focus */
+.focus-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 16px;margin-bottom:1rem;display:flex;align-items:center;gap:10px}
+.focus-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:3px}
+.focus-input{width:100%;font-size:15px;font-weight:500;color:var(--text);background:transparent;border:none;outline:none}
+.focus-input::placeholder{color:var(--muted);font-weight:400}
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1rem}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center}
+.stat-val{font-size:22px;font-weight:600}
+.stat-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.prog-wrap{height:3px;background:var(--border-soft);border-radius:4px;margin-bottom:1.25rem;overflow:hidden}
+.prog-bar{height:100%;background:var(--green);border-radius:4px;width:0%;transition:width .4s}
+/* Blocks */
+.blocks{display:flex;flex-direction:column;gap:10px}
+.block{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.block-hdr{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border-soft)}
+.block-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.block-name{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.block-time{font-size:11px;color:var(--muted);margin-left:auto}
+.block-badge{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:500;margin-left:6px}
+.block-body{padding:6px 14px 10px}
+.task-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-soft)}
+.task-row:last-child{border-bottom:none}
+.task-cb{width:16px;height:16px;cursor:pointer;flex-shrink:0}
+.task-txt{font-size:14px;flex:1;line-height:1.4}
+.task-txt.done{text-decoration:line-through;color:var(--muted)}
+.task-del{background:none;border:none;cursor:pointer;color:var(--muted);font-size:18px;padding:0 2px;line-height:1;flex-shrink:0}
+.empty{font-size:13px;color:var(--muted);padding:8px 0}
+.add-row{display:flex;gap:6px;margin-top:6px}
+.add-inp{flex:1;font-size:13px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);outline:none;min-width:0}
+.add-inp::placeholder{color:var(--muted)}
+.add-btn{font-size:13px;font-weight:500;padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);cursor:pointer;white-space:nowrap}
+/* Pomodoro */
+.pomo{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-top:1rem;text-align:center}
+.pomo-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
+.pomo-time{font-size:40px;font-weight:600;margin-bottom:12px}
+.pomo-time.brk{color:var(--green)}
+.pomo-btns{display:flex;gap:8px;justify-content:center}
+.pbtn{font-size:13px;font-weight:500;padding:8px 20px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+.pbtn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.pomo-info{font-size:12px;color:var(--muted);margin-top:8px}
+/* History */
+.hist-day{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.hist-day-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border-soft);cursor:pointer}
+.hist-day-title{font-size:14px;font-weight:600}
+.hist-day-sub{font-size:12px;color:var(--muted)}
+.hist-day-body{padding:10px 14px}
+.hist-block-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}
+.hist-block-title:first-child{margin-top:0}
+.hist-task{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border-soft)}
+.hist-task:last-child{border-bottom:none}
+.hist-task.done{color:var(--muted);text-decoration:line-through}
+.hist-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.hist-carry-btn{font-size:12px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);cursor:pointer;margin-left:auto;flex-shrink:0}
+.empty-hist{text-align:center;padding:2rem;color:var(--muted);font-size:14px}
+/* Jutro block */
+.jutro-block{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-top:10px;opacity:.85}
+.jutro-hdr{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border-soft)}
+/* Footer */
+.footer{text-align:center;margin-top:1.5rem;font-size:11px;color:var(--muted)}
+/* Modal */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;padding:1rem}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;max-width:440px;width:100%;max-height:80vh;overflow-y:auto}
+.modal-title{font-size:18px;font-weight:600;margin-bottom:4px}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:14px}
+.modal-list{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.modal-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mbtn{font-size:13px;padding:8px 16px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+.mbtn.primary{background:var(--text);color:var(--bg);font-weight:500}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <div class="date" id="date-lbl"></div>
+      <h1>Mój dzień</h1>
+    </div>
+    <div class="header-right">
+      <button class="reset-btn" onclick="resetDay()">&#8635; wyczyść dzień</button>
+      <span id="sync-label"></span>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-today" onclick="showTab('today')">Dziś</button>
+    <button class="tab" id="tab-history" onclick="showTab('history')">Historia</button>
+  </div>
+
+  <!-- TODAY -->
+  <div id="view-today">
+    <div class="focus-card">
+      <div style="font-size:18px;flex-shrink:0">&#127919;</div>
+      <div style="flex:1">
+        <div class="focus-label">Priorytet #1 na dziś</div>
+        <input class="focus-input" id="focus-input" placeholder="Jedno najważniejsze zadanie...">
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-val" id="s-total">0</div><div class="stat-lbl">Zaplanowane</div></div>
+      <div class="stat"><div class="stat-val" id="s-done">0</div><div class="stat-lbl">Zrobione</div></div>
+      <div class="stat"><div class="stat-val" id="s-pct">0%</div><div class="stat-lbl">Wykonanie</div></div>
+    </div>
+    <div class="prog-wrap"><div class="prog-bar" id="prog-bar"></div></div>
+    <div class="blocks" id="blocks-container"></div>
+    <div class="jutro-block">
+      <div class="jutro-hdr">
+        <div class="block-dot" style="background:#888780"></div>
+        <span class="block-name" style="color:var(--muted)">Jutro</span>
+        <span class="block-time" style="font-size:11px;color:var(--muted)">przeniesie się automatycznie</span>
+        <span id="jutro-badge" class="block-badge" style="background:var(--border-soft);color:var(--muted);margin-left:6px">0</span>
+      </div>
+      <div class="block-body">
+        <div id="jutro-tasks"></div>
+        <div class="add-row" style="flex-wrap:wrap;gap:6px">
+          <input class="add-inp" id="inp-jutro" placeholder="Zaplanuj na jutro..." onkeydown="if(event.key==='Enter')addJutro()" style="min-width:120px">
+          <select id="sel-jutro" style="font-size:13px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);padding:7px 8px;outline:none;cursor:pointer">
+            <option value="morning">Rano</option>
+            <option value="afternoon">Południe</option>
+            <option value="evening">Wieczór</option>
+          </select>
+          <button class="add-btn" onclick="addJutro()">+ Dodaj</button>
+        </div>
+      </div>
+    </div>
+    <div class="pomo">
+      <div class="pomo-lbl">Timer Pomodoro</div>
+      <div class="pomo-time" id="pomo-display">25:00</div>
+      <div class="pomo-btns">
+        <button class="pbtn primary" id="pomo-btn" onclick="pomoToggle()">Start</button>
+        <button class="pbtn" onclick="pomoReset()">Reset</button>
+      </div>
+      <div class="pomo-info" id="pomo-info">Sesja 1 · Praca</div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="view-history" style="display:none">
+    <div id="hist-container"></div>
+  </div>
+
+  <div class="footer">planer_dnia</div>
+</div>
+
+<!-- Carry-over modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px">Nowy dzień</div>
+    <div class="modal-title">Niezakończone zadania</div>
+    <div class="modal-sub">Zaznacz które przenieść na dziś:</div>
+    <div class="modal-list" id="carry-list"></div>
+    <div class="modal-btns">
+      <button class="mbtn" onclick="carrySkip()">Pomiń wszystkie</button>
+      <button class="mbtn primary" onclick="carryConfirm()">Przenieś zaznaczone</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var BLOCKS = [
+  {id:'morning',   label:'Rano',      time:'6:00 \u2013 12:00',  color:'#EF9F27', bg:'#FAEEDA', dark:'#BA7517'},
+  {id:'afternoon', label:'Po\u0142udnie', time:'12:00 \u2013 17:00', color:'#1D9E75', bg:'#E1F5EE', dark:'#0F6E56'},
+  {id:'evening',   label:'Wiecz\u00f3r',  time:'17:00 \u2013 22:00', color:'#7F77DD', bg:'#EEEDFE', dark:'#534AB7'}
+];
+
+var BIN_ID  = '69e0bcf2aaba8821970600fd';
+var API_KEY = '$2a$10$StAVdaNjdFwGIcr3i4PO2OAzeiJWGXDxVJuDpfL4NysXnKUymMuJS';
+var BIN_URL = 'https://api.jsonbin.io/v3/b/' + BIN_ID;
+var MAX_HISTORY = 7;
+
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function lsGetJ(k){try{var r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){return null}}
+function lsSetJ(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+var state = lsGetJ('pdm5_tasks') || {};
+var jutro = lsGetJ('pdm5_jutro') || [];
+var history7 = lsGetJ('pdm5_history') || [];
+var carryItems = [];
+
+for(var i=0;i<BLOCKS.length;i++){if(!state[BLOCKS[i].id])state[BLOCKS[i].id]=[]}
+
+function saveLocal(){lsSetJ('pdm5_tasks',state)}
+function saveJutro(){lsSetJ('pdm5_jutro',jutro)}
+function saveHistory(){lsSetJ('pdm5_history',history7)}
+
+function archiveDay(dateStr, dayState, focus){
+  // Remove existing entry for same date
+  history7 = history7.filter(function(d){return d.date !== dateStr});
+  // Add new entry at front
+  history7.unshift({date: dateStr, tasks: dayState, focus: focus||''});
+  // Keep only last 7
+  if(history7.length > MAX_HISTORY) history7 = history7.slice(0, MAX_HISTORY);
+  saveHistory();
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+function render(){
+  var container = document.getElementById('blocks-container');
+  if(!container) return;
+  var html = '';
+  for(var i=0;i<BLOCKS.length;i++){
+    var b=BLOCKS[i], tasks=state[b.id]||[], done=0;
+    for(var j=0;j<tasks.length;j++){if(tasks[j].done)done++}
+    var rows='';
+    for(var j=0;j<tasks.length;j++){
+      var t=tasks[j],bid=b.id,idx=j;
+      rows+='<div class="task-row">'+
+        '<input type="checkbox" class="task-cb"'+(t.done?' checked':'')+' onchange="toggle(\''+bid+'\','+idx+')" style="accent-color:'+b.dark+'">'+
+        '<span class="task-txt'+(t.done?' done':'')+'">'+esc(t.text)+'</span>'+
+        '<button class="task-del" onclick="del(\''+bid+'\','+idx+')">&#215;</button>'+
+        '</div>';
+    }
+    if(!rows) rows='<div class="empty">Brak zada\u0144</div>';
+    html+='<div class="block">'+
+      '<div class="block-hdr">'+
+      '<div class="block-dot" style="background:'+b.color+'"></div>'+
+      '<span class="block-name" style="color:'+b.color+'">'+b.label+'</span>'+
+      '<span class="block-time">'+b.time+'</span>'+
+      '<span class="block-badge" style="background:'+b.bg+';color:'+b.dark+'">'+done+'/'+tasks.length+'</span>'+
+      '</div>'+
+      '<div class="block-body">'+
+      '<div>'+rows+'</div>'+
+      '<div class="add-row">'+
+      '<input class="add-inp" id="inp-'+b.id+'" placeholder="Dodaj zadanie..." onkeydown="if(event.key===\'Enter\')add(\''+b.id+'\')">'+
+      '<button class="add-btn" onclick="add(\''+b.id+'\')">+ Dodaj</button>'+
+      '</div></div></div>';
+  }
+  container.innerHTML=html;
+  var tot=0,dn=0;
+  for(var i=0;i<BLOCKS.length;i++){var t=state[BLOCKS[i].id]||[];for(var j=0;j<t.length;j++){tot++;if(t[j].done)dn++}}
+  document.getElementById('s-total').textContent=tot;
+  document.getElementById('s-done').textContent=dn;
+  document.getElementById('s-pct').textContent=tot?Math.round(dn/tot*100)+'%':'0%';
+  document.getElementById('prog-bar').style.width=tot?Math.round(dn/tot*100)+'%':'0%';
+}
+
+var BLOCK_COLORS = {morning:'#EF9F27',afternoon:'#1D9E75',evening:'#7F77DD'};
+var BLOCK_LABELS = {morning:'Rano',afternoon:'Południe',evening:'Wieczór'};
+
+function renderJutro(){
+  var tasks=jutro||[];
+  var html='';
+  for(var i=0;i<tasks.length;i++){
+    var t=tasks[i];
+    var col=BLOCK_COLORS[t.block]||'#888780';
+    var lbl=BLOCK_LABELS[t.block]||'Rano';
+    html+='<div class="task-row">'+
+      '<div class="block-dot" style="background:'+col+';flex-shrink:0"></div>'+
+      '<span class="task-txt" style="flex:1">'+esc(t.text)+'</span>'+
+      '<select onchange="changeJutroBlock('+i+',this.value)" style="font-size:11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--muted);padding:2px 4px;cursor:pointer;outline:none;margin-right:4px">'+
+      '<option value="morning"'+(t.block==='morning'?' selected':'')+'>Rano</option>'+
+      '<option value="afternoon"'+(t.block==='afternoon'?' selected':'')+'>Południe</option>'+
+      '<option value="evening"'+(t.block==='evening'?' selected':'')+'>Wieczór</option>'+
+      '</select>'+
+      '<button class="task-del" onclick="delJutro('+i+')">&#215;</button>'+
+      '</div>';
+  }
+  if(!html) html='<div class="empty">Brak zadań na jutro</div>';
+  var el=document.getElementById('jutro-tasks');
+  if(el) el.innerHTML=html;
+  var badge=document.getElementById('jutro-badge');
+  if(badge) badge.textContent=tasks.length;
+}
+
+function changeJutroBlock(i, val){
+  jutro[i].block=val;
+  saveJutro();scheduleSave();renderJutro();
+}
+
+function addJutro(){
+  var inp=document.getElementById('inp-jutro');
+  var sel=document.getElementById('sel-jutro');
+  var txt=inp.value.trim();if(!txt)return;
+  jutro.push({text:txt,block:sel.value});
+  inp.value='';saveJutro();scheduleSave();renderJutro();
+  document.getElementById('inp-jutro').focus();
+}
+
+function delJutro(i){
+  jutro.splice(i,1);
+  saveJutro();scheduleSave();renderJutro();
+}
+
+function renderHistory(){
+  var c=document.getElementById('hist-container');
+  if(!c) return;
+  if(!history7.length){c.innerHTML='<div class="empty-hist">Brak historii</div>';return}
+  var dayNames=['Niedziela','Poniedzia\u0142ek','Wtorek','\u015aroda','Czwartek','Pi\u0105tek','Sobota'];
+  var monthNames=['sty','lut','mar','kwi','maj','cze','lip','sie','wrz','pa\u017a','lis','gru'];
+  var html='';
+  for(var i=0;i<history7.length;i++){
+    var entry=history7[i];
+    var parts=entry.date.split('-');
+    var d=new Date(parseInt(parts[0]),parseInt(parts[1])-1,parseInt(parts[2]));
+    var dateLabel=dayNames[d.getDay()]+', '+d.getDate()+' '+monthNames[d.getMonth()];
+    var tot=0,dn=0;
+    var tasks=entry.tasks||{};
+    for(var bi=0;bi<BLOCKS.length;bi++){var bt=tasks[BLOCKS[bi].id]||[];for(var j=0;j<bt.length;j++){tot++;if(bt[j].done)dn++}}
+    var pct=tot?Math.round(dn/tot*100):0;
+    var blocksHtml='';
+    for(var bi=0;bi<BLOCKS.length;bi++){
+      var b=BLOCKS[bi],bt=tasks[b.id]||[];
+      if(!bt.length) continue;
+      blocksHtml+='<div class="hist-block-title" style="color:'+b.color+'">'+b.label+'</div>';
+      for(var j=0;j<bt.length;j++){
+        var t=bt[j];
+        blocksHtml+='<div class="hist-task'+(t.done?' done':'')+'">'+
+          '<div class="hist-dot" style="background:'+(t.done?b.dark:b.color)+'"></div>'+
+          '<span style="flex:1">'+esc(t.text)+'</span>'+
+          (!t.done?'<button class="hist-carry-btn" onclick="carryFromHistory(\''+entry.date+'\',\''+b.id+'\','+j+')">Przenieś na dziś</button>':'')+
+          '</div>';
+      }
+    }
+    if(!blocksHtml) blocksHtml='<div style="font-size:13px;color:var(--muted)">Brak zadań</div>';
+    html+='<div class="hist-day">'+
+      '<div class="hist-day-hdr" onclick="toggleHistDay(\'hd'+i+'\')">'+
+      '<div><div class="hist-day-title">'+dateLabel+'</div>'+
+      (entry.focus?'<div class="hist-day-sub">&#127919; '+esc(entry.focus)+'</div>':'')+
+      '</div>'+
+      '<div style="font-size:12px;color:var(--muted)">'+dn+'/'+tot+' &middot; '+pct+'%</div>'+
+      '</div>'+
+      '<div id="hd'+i+'" style="display:none"><div class="hist-day-body">'+blocksHtml+'</div></div>'+
+      '</div>';
+  }
+  c.innerHTML=html;
+}
+
+function toggleHistDay(id){
+  var el=document.getElementById(id);
+  if(el) el.style.display=el.style.display==='none'?'block':'none';
+}
+
+function carryFromHistory(date, blockId, taskIdx){
+  var entry=null;
+  for(var i=0;i<history7.length;i++){if(history7[i].date===date){entry=history7[i];break}}
+  if(!entry) return;
+  var t=(entry.tasks[blockId]||[])[taskIdx];
+  if(!t) return;
+  state[blockId].push({text:t.text,done:false});
+  saveLocal(); scheduleSave(); render();
+  // Mark as done in history so it can't be carried twice
+  history7[history7.indexOf(entry)].tasks[blockId][taskIdx].done=true;
+  saveHistory();
+  alert('Przeniesiono: '+t.text);
+  showTab('today');
+}
+
+function add(bid){
+  var inp=document.getElementById('inp-'+bid);
+  var txt=inp.value.trim();if(!txt)return;
+  state[bid].push({text:txt,done:false});
+  inp.value='';saveLocal();scheduleSave();render();
+  document.getElementById('inp-'+bid).focus();
+}
+function toggle(bid,i){state[bid][i].done=!state[bid][i].done;saveLocal();scheduleSave();render()}
+function del(bid,i){state[bid].splice(i,1);saveLocal();scheduleSave();render()}
+function resetDay(){
+  if(!confirm('Wyczy\u015bci\u0107 wszystkie zadania?'))return;
+  var fi=document.getElementById('focus-input');
+  archiveDay(todayStr(),JSON.parse(JSON.stringify(state)),fi?fi.value:'');
+  for(var i=0;i<BLOCKS.length;i++)state[BLOCKS[i].id]=[];
+  saveLocal();scheduleSave();render();
+}
+
+function showTab(tab){
+  document.getElementById('view-today').style.display=tab==='today'?'block':'none';
+  document.getElementById('view-history').style.display=tab==='history'?'block':'none';
+  document.getElementById('tab-today').className='tab'+(tab==='today'?' active':'');
+  document.getElementById('tab-history').className='tab'+(tab==='history'?' active':'');
+  if(tab==='history') renderHistory();
+}
+
+function syncLabel(txt,color){var el=document.getElementById('sync-label');if(el){el.textContent=txt;el.style.color=color||'var(--muted)'}}
+var saveTimer=null;
+function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,1500)}
+
+function pushCloud(){
+  syncLabel('\u27f3 Zapisywanie...','var(--muted)');
+  var fi=document.getElementById('focus-input');
+  var focus=fi?fi.value:'';
+  var body=JSON.stringify({tasks:state,focus:focus,date:todayStr(),history:history7,jutro:jutro});
+  fetch(BIN_URL,{method:'PUT',headers:{'Content-Type':'application/json','X-Master-Key':API_KEY},body:body})
+    .then(function(){syncLabel('\u2713 Zsynchronizowano','var(--green)');setTimeout(function(){syncLabel('')},3000)})
+    .catch(function(){syncLabel('\u2717 Offline','var(--muted)')});
+}
+
+function pullCloud(){
+  syncLabel('\u27f3 \u0141adowanie...','var(--muted)');
+  fetch(BIN_URL+'/latest',{headers:{'X-Master-Key':API_KEY}})
+    .then(function(r){return r.json()})
+    .then(function(data){
+      var rec=(data&&data.record)?data.record:{};
+      var cloudDate=rec.date||'';
+      var today=todayStr();
+      // Merge history from cloud
+      if(rec.history && rec.history.length) history7=rec.history;
+      saveHistory();
+      if(cloudDate===today){
+        state=rec.tasks||{};
+        for(var i=0;i<BLOCKS.length;i++){if(!state[BLOCKS[i].id])state[BLOCKS[i].id]=[]}
+        lsSetJ('pdm5_tasks',state);lsSet('pdm5_date',today);
+        if(rec.focus){lsSet('pdm5_focus',rec.focus);var fi=document.getElementById('focus-input');if(fi)fi.value=rec.focus}
+        if(rec.jutro){jutro=rec.jutro;saveJutro()}
+        carryItems=[];
+      } else if(cloudDate){
+        // Archive the old day
+        var fi2=document.getElementById('focus-input');
+        archiveDay(cloudDate, rec.tasks||{}, rec.focus||'');
+        // Collect undone for carry-over
+        var old=rec.tasks||{};carryItems=[];
+        for(var i=0;i<BLOCKS.length;i++){
+          var bt=old[BLOCKS[i].id]||[];
+          for(var j=0;j<bt.length;j++){if(!bt[j].done)carryItems.push({blockId:BLOCKS[i].id,text:bt[j].text})}
+        }
+        // Move jutro tasks to morning block
+        if(rec.jutro && rec.jutro.length){
+          for(var ji=0;ji<rec.jutro.length;ji++){
+            var jt=rec.jutro[ji];
+            var targetBlock=jt.block||'morning';
+            carryItems.push({blockId:targetBlock,text:jt.text,fromJutro:true});
+          }
+          jutro=[];saveJutro();
+        }
+        for(var i=0;i<BLOCKS.length;i++)state[BLOCKS[i].id]=[];
+        lsSetJ('pdm5_tasks',state);lsSet('pdm5_date',today);
+        var fi3=document.getElementById('focus-input');if(fi3)fi3.value='';
+      }
+      syncLabel('\u2713 Zsynchronizowano','var(--green)');setTimeout(function(){syncLabel('')},3000);
+      render();
+      if(carryItems.length) showCarry();
+    })
+    .catch(function(){syncLabel('\u2717 Offline','var(--muted)');render()});
+}
+
+function showCarry(){
+  var html='';
+  for(var i=0;i<carryItems.length;i++){
+    var item=carryItems[i],b=null;
+    for(var j=0;j<BLOCKS.length;j++){if(BLOCKS[j].id===item.blockId){b=BLOCKS[j];break}}
+    html+='<label class="modal-item">'+
+      '<input type="checkbox" checked data-i="'+i+'" style="width:16px;height:16px;accent-color:var(--green);flex-shrink:0">'+
+      '<span style="flex:1">'+esc(item.text)+'</span>'+
+      '<span style="font-size:11px;color:var(--muted)">'+(b?b.label:'')+'</span>'+
+      '</label>';
+  }
+  document.getElementById('carry-list').innerHTML=html;
+  document.getElementById('overlay').style.display='flex';
+}
+function carryConfirm(){
+  var cbs=document.querySelectorAll('#carry-list input[type=checkbox]');
+  for(var i=0;i<cbs.length;i++){
+    if(cbs[i].checked){var item=carryItems[parseInt(cbs[i].getAttribute('data-i'))];if(item)state[item.blockId].push({text:item.text,done:false})}
+  }
+  document.getElementById('overlay').style.display='none';
+  saveLocal();scheduleSave();render();
+}
+function carrySkip(){document.getElementById('overlay').style.display='none'}
+
+// Date label
+var now=new Date();
+var days=['Niedziela','Poniedzia\u0142ek','Wtorek','\u015aroda','Czwartek','Pi\u0105tek','Sobota'];
+var months=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','wrze\u015bnia','pa\u017adziernika','listopada','grudnia'];
+document.getElementById('date-lbl').textContent=days[now.getDay()]+', '+now.getDate()+' '+months[now.getMonth()]+' '+now.getFullYear();
+
+// Focus
+var fi=document.getElementById('focus-input');
+fi.value=lsGet('pdm5_focus')||'';
+fi.addEventListener('input',function(){lsSet('pdm5_focus',fi.value);scheduleSave()});
+
+// Pomodoro
+var pSec=25*60,pRun=false,pInt=null,pSession=1,pBreak=false;
+function pDisp(){
+  var m=Math.floor(pSec/60),s=pSec%60;
+  document.getElementById('pomo-display').textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+  document.getElementById('pomo-display').className='pomo-time'+(pBreak?' brk':'');
+  document.getElementById('pomo-info').textContent='Sesja '+pSession+' \xb7 '+(pBreak?'Przerwa':'Praca');
+}
+function pomoToggle(){
+  if(pRun){clearInterval(pInt);pRun=false;document.getElementById('pomo-btn').textContent='Start'}
+  else{pRun=true;document.getElementById('pomo-btn').textContent='Pauza';
+    pInt=setInterval(function(){pSec--;
+      if(pSec<=0){clearInterval(pInt);pRun=false;document.getElementById('pomo-btn').textContent='Start';
+        if(!pBreak){alert('Koniec! Czas na przerw\u0119 5 min.');pBreak=true;pSec=5*60}
+        else{pSession++;alert('Przerwa sko\u0144czona!');pBreak=false;pSec=25*60}}
+      pDisp()},1000)}
+}
+function pomoReset(){clearInterval(pInt);pRun=false;pBreak=false;pSec=25*60;document.getElementById('pomo-btn').textContent='Start';pDisp()}
+pDisp();
+render();
+renderJutro();
+pullCloud();
+</script>
+</body>
+</html>
